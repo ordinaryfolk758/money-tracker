@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Money">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<title>Money Tracker</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #181b22; --card2: #20242d; --line: #2a2f3a;
+    --text: #eef0f4; --muted: #8b93a3;
+    --green: #3ecf8e; --red: #ff6b6b; --blue: #5b9dff; --amber: #f5b942;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { padding: 0 14px calc(96px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  header { display: flex; align-items: center; justify-content: space-between;
+    padding: calc(14px + env(safe-area-inset-top)) 0 10px; position: sticky; top: 0; background: var(--bg); z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  .nav { width: 40px; height: 40px; border-radius: 12px; background: var(--card); font-size: 20px; }
+  .card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .stat { background: var(--card); border-radius: 16px; padding: 12px 14px; }
+  .stat .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .stat .val { font-size: 21px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .green { color: var(--green); } .red { color: var(--red); } .blue { color: var(--blue); } .amber { color: var(--amber); }
+  h2 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 10px; font-weight: 600; }
+  .rate { display: flex; align-items: baseline; gap: 8px; }
+  .rate b { font-size: 34px; font-variant-numeric: tabular-nums; }
+  .rate span { color: var(--muted); font-size: 13px; }
+  .bar { height: 10px; border-radius: 6px; background: var(--card2); overflow: hidden; display: flex; margin-top: 8px; }
+  .bar i { display: block; height: 100%; }
+  .legend { display: flex; justify-content: space-between; font-size: 13px; margin-top: 8px; color: var(--muted); }
+  .legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .verdict { margin-top: 10px; font-size: 14px; padding: 9px 11px; border-radius: 10px; background: var(--card2); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row .main { flex: 1; min-width: 0; }
+  .row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .s { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .a { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { font-size: 10px; padding: 1px 6px; border-radius: 6px; background: rgba(245,185,66,.16); color: var(--amber);
+    margin-left: 6px; text-transform: uppercase; letter-spacing: .04em; vertical-align: middle; }
+  .catbar { height: 5px; border-radius: 3px; background: var(--card2); margin-top: 5px; overflow: hidden; }
+  .catbar i { display: block; height: 100%; border-radius: 3px; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; font-size: 14px; }
+  .fab { position: fixed; right: max(18px, calc(50% - 242px)); bottom: calc(20px + env(safe-area-inset-bottom));
+    width: 62px; height: 62px; border-radius: 50%; background: var(--green); color: #06281a; font-size: 34px; line-height: 1;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 10; }
+  .gear { width: 40px; height: 40px; border-radius: 12px; background: var(--card); font-size: 17px; }
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20; display: none; }
+  .scrim.open { display: block; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: var(--card); border-radius: 20px 20px 0 0;
+    padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto;
+    transform: translateY(105%); transition: transform .22s ease; max-height: 92vh; overflow-y: auto; }
+  .sheet.open { transform: none; }
+  .seg { display: flex; background: var(--card2); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; padding: 9px 4px; border-radius: 9px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  .seg button.on { background: var(--bg); color: var(--text); }
+  .amt { display: flex; align-items: center; gap: 6px; margin: 14px 0 4px; border-bottom: 2px solid var(--line); }
+  .amt span { font-size: 28px; color: var(--muted); }
+  .amt input { flex: 1; min-width: 0; font-size: 38px; font-weight: 700; background: none; border: 0; color: var(--text);
+    outline: none; padding: 4px 0; font-variant-numeric: tabular-nums; }
+  label.f { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { padding: 8px 12px; border-radius: 999px; background: var(--card2); font-size: 14px; border: 1px solid transparent; }
+  .chip.on { border-color: var(--green); color: var(--green); background: rgba(62,207,142,.1); }
+  .chip.add { color: var(--muted); border: 1px dashed var(--line); background: none; }
+  input.txt { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card2); color: var(--text); font: inherit; outline: none; color-scheme: dark; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { width: 100%; padding: 14px; border-radius: 14px; background: var(--green); color: #06281a; font-weight: 700; font-size: 16px; margin-top: 16px; }
+  .btn.ghost { background: var(--card2); color: var(--text); font-weight: 600; margin-top: 10px; }
+  .btn.danger { background: rgba(255,107,107,.14); color: var(--red); margin-top: 10px; }
+  .del { color: var(--muted); font-size: 18px; padding: 6px 4px 6px 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="nav" id="prev" aria-label="Previous month">‹</button>
+  <h1 id="month"></h1>
+  <div style="display:flex;gap:8px">
+    <button class="nav" id="next" aria-label="Next month">›</button>
+    <button class="gear" id="gear" aria-label="Settings">⚙</button>
+  </div>
+</header>
+
+<div class="grid">
+  <div class="stat"><div class="lbl">Income</div><div class="val green" id="sIn"></div></div>
+  <div class="stat"><div class="lbl">Spent</div><div class="val red" id="sOut"></div></div>
+  <div class="stat"><div class="lbl">Saved / invested</div><div class="val blue" id="sSave"></div></div>
+  <div class="stat"><div class="lbl">Left over</div><div class="val" id="sLeft"></div></div>
+</div>
+
+<div class="card">
+  <h2>Savings rate</h2>
+  <div class="rate"><b id="rate"></b><span id="rateSub"></span></div>
+  <div class="bar"><i id="rateBar" style="background:var(--blue)"></i></div>
+</div>
+
+<div class="card">
+  <h2>Needs vs wants</h2>
+  <div class="bar"><i id="needBar" style="background:var(--green)"></i><i id="wantBar" style="background:var(--amber)"></i></div>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--green)"></i>Needs <b id="needAmt"></b></span>
+    <span><i class="dot" style="background:var(--amber)"></i>Wants <b id="wantAmt"></b></span>
+  </div>
+  <div class="verdict" id="verdict"></div>
+</div>
+
+<div class="card">
+  <h2>Where it went</h2>
+  <div id="cats"></div>
+</div>
+
+<div class="card">
+  <h2>Transactions</h2>
+  <div id="list"></div>
+</div>
+
+<button class="fab" id="fab" aria-label="Add transaction">+</button>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- Add sheet -->
+<div class="sheet" id="addSheet">
+  <div class="seg" id="typeSeg">
+    <button data-t="expense">Expense</button>
+    <button data-t="income">Income</button>
+    <button data-t="save">Save / Invest</button>
+  </div>
+  <div class="amt"><span id="cur"></span><input id="amt" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+  <label class="f" id="catLbl">Category</label>
+  <div class="chips" id="chips"></div>
+  <div id="nwWrap">
+    <label class="f">Was it needed?</label>
+    <div class="seg" id="nwSeg">
+      <button data-w="0">Need</button>
+      <button data-w="1">Want</button>
+    </div>
+  </div>
+  <div class="two">
+    <div><label class="f">Note</label><input class="txt" id="note" placeholder="optional" autocomplete="off"></div>
+    <div><label class="f">Date</label><input class="txt" id="date" type="date"></div>
+  </div>
+  <button class="btn" id="save">Save</button>
+</div>
+
+<!-- Settings sheet -->
+<div class="sheet" id="setSheet">
+  <h2>Settings</h2>
+  <label class="f">Currency symbol</label>
+  <input class="txt" id="curIn" maxlength="4">
+  <button class="btn ghost" id="exp">Export backup (JSON)</button>
+  <button class="btn ghost" id="imp">Import backup</button>
+  <input type="file" id="file" accept="application/json,.json" hidden>
+  <button class="btn danger" id="wipe">Delete all data</button>
+  <button class="btn" id="setClose">Done</button>
+</div>
+
+<script>
+(function () {
+  var KEY = 'moneytracker.v1';
+  var DEFAULTS = {
+    v: 1, currency: '$',
+    cats: {
+      expense: [
+        { n: 'Rent', w: 0 }, { n: 'Gas', w: 0 }, { n: 'Groceries', w: 0 }, { n: 'Bills', w: 0 },
+        { n: 'Transport', w: 0 }, { n: 'Health', w: 0 },
+        { n: 'Eating out', w: 1 }, { n: 'Shopping', w: 1 }, { n: 'Subscriptions', w: 1 },
+        { n: 'Fun', w: 1 }, { n: 'Other', w: 1 }
+      ],
+      income: [{ n: 'Main job' }, { n: 'Side income' }, { n: 'Business' }, { n: 'Other' }],
+      save: [{ n: 'Savings' }, { n: 'Investments' }, { n: 'Emergency fund' }]
+    },
+    tx: []
+  };
+
+  var mem = null; // fallback when storage is unavailable
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return mem || JSON.parse(JSON.stringify(DEFAULTS));
+  }
+  function persist() {
+    mem = db;
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
+  }
+
+  var db = load();
+  var now = new Date();
+  var view = { y: now.getFullYear(), m: now.getMonth() };
+  var form = { type: 'expense', cat: null, want: 0 };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(n) {
+    var neg = n < 0; n = Math.abs(n);
+    var s = n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+    return (neg ? '-' : '') + db.currency + s;
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function monthKey() { return view.y + '-' + pad(view.m + 1); }
+
+  function render() {
+    $('month').textContent = new Date(view.y, view.m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    var mk = monthKey();
+    var tx = db.tx.filter(function (t) { return t.date.slice(0, 7) === mk; })
+      .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id; });
+
+    var inc = 0, out = 0, sav = 0, need = 0, want = 0, byCat = {};
+    tx.forEach(function (t) {
+      if (t.type === 'income') inc += t.amt;
+      else if (t.type === 'save') sav += t.amt;
+      else {
+        out += t.amt;
+        if (t.want) want += t.amt; else need += t.amt;
+        var c = byCat[t.cat] || (byCat[t.cat] = { amt: 0, want: 0 });
+        c.amt += t.amt; if (t.want) c.want += t.amt;
+      }
+    });
+    var left = inc - out - sav;
+
+    $('sIn').textContent = money(inc);
+    $('sOut').textContent = money(out);
+    $('sSave').textContent = money(sav);
+    $('sLeft').textContent = money(left);
+    $('sLeft').className = 'val ' + (left < 0 ? 'red' : '');
+
+    var rate = inc > 0 ? Math.round(sav / inc * 100) : 0;
+    $('rate').textContent = rate + '%';
+    $('rateSub').textContent = inc > 0 ? 'of income saved or invested' : 'add income to see rate';
+    $('rateBar').style.width = Math.max(0, Math.min(100, rate)) + '%';
+
+    $('needBar').style.width = out ? (need / out * 100) + '%' : '0';
+    $('wantBar').style.width = out ? (want / out * 100) + '%' : '0';
+    $('needAmt').textContent = money(need);
+    $('wantAmt').textContent = money(want);
+    var v = $('verdict');
+    if (!out) v.textContent = 'No spending logged this month.';
+    else if (!want) v.innerHTML = 'Zero spent on wants. <b class="green">Clean month.</b>';
+    else {
+      var p = Math.round(want / out * 100);
+      v.innerHTML = '<b class="amber">' + esc(money(want)) + '</b> (' + p + '% of spending) went to wants.' +
+        (left > 0 ? ' Plus ' + esc(money(left)) + ' left over not yet saved.' : '');
+    }
+
+    var names = Object.keys(byCat).sort(function (a, b) { return byCat[b].amt - byCat[a].amt; });
+    var max = names.length ? byCat[names[0]].amt : 0;
+    $('cats').innerHTML = names.length ? names.map(function (n) {
+      var c = byCat[n], allWant = c.want >= c.amt;
+      return '<div class="row"><div class="main"><div class="t">' + esc(n) +
+        (c.want ? '<span class="tag">want</span>' : '') + '</div>' +
+        '<div class="catbar"><i style="width:' + (c.amt / max * 100) + '%;background:var(' +
+        (allWant ? '--amber' : '--green') + ')"></i></div></div>' +
+        '<div class="a">' + esc(money(c.amt)) + '</div></div>';
+    }).join('') : '<div class="empty">Nothing yet</div>';
+
+    $('list').innerHTML = tx.length ? tx.map(function (t) {
+      var cls = t.type === 'income' ? 'green' : t.type === 'save' ? 'blue' : '';
+      var sign = t.type === 'income' ? '+' : t.type === 'save' ? '→ ' : '-';
+      var d = new Date(t.date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      return '<div class="row"><div class="main"><div class="t">' + esc(t.cat) +
+        (t.type === 'expense' && t.want ? '<span class="tag">want</span>' : '') + '</div>' +
+        '<div class="s">' + d + (t.note ? ' · ' + esc(t.note) : '') + '</div></div>' +
+        '<div class="a ' + cls + '">' + sign + esc(money(t.amt)) + '</div>' +
+        '<button class="del" data-id="' + t.id + '" aria-label="Delete">×</button></div>';
+    }).join('') : '<div class="empty">Tap + to add first one</div>';
+  }
+
+  // ---- add sheet ----
+  function renderForm() {
+    Array.prototype.forEach.call($('typeSeg').children, function (b) {
+      b.className = b.dataset.t === form.type ? 'on' : '';
+    });
+    $('cur').textContent = db.currency;
+    $('catLbl').textContent = form.type === 'income' ? 'Source' : form.type === 'save' ? 'Where to' : 'Category';
+    var list = db.cats[form.type];
+    if (!form.cat || !list.some(function (c) { return c.n === form.cat; })) {
+      form.cat = list[0].n; form.want = list[0].w ? 1 : 0;
+    }
+    $('chips').innerHTML = list.map(function (c, i) {
+      return '<button class="chip' + (c.n === form.cat ? ' on' : '') + '" data-i="' + i + '">' + esc(c.n) + '</button>';
+    }).join('') + '<button class="chip add" data-i="new">+ New</button>';
+    $('nwWrap').style.display = form.type === 'expense' ? '' : 'none';
+    Array.prototype.forEach.call($('nwSeg').children, function (b) {
+      b.className = +b.dataset.w === form.want ? 'on' : '';
+    });
+  }
+  function openSheet(id) { $('scrim').classList.add('open'); $(id).classList.add('open'); }
+  function closeSheets() {
+    $('scrim').classList.remove('open');
+    $('addSheet').classList.remove('open'); $('setSheet').classList.remove('open');
+  }
+
+  $('fab').onclick = function () {
+    $('amt').value = ''; $('note').value = '';
+    form.type = 'expense'; form.cat = null;
+    var t = new Date();
+    $('date').value = (t.getFullYear() === view.y && t.getMonth() === view.m) ? iso(t) : iso(new Date(view.y, view.m, 1));
+    renderForm(); openSheet('addSheet');
+    setTimeout(function () { $('amt').focus(); }, 250);
+  };
+  $('scrim').onclick = closeSheets;
+  $('typeSeg').onclick = function (e) {
+    var t = e.target.dataset.t; if (!t) return;
+    form.type = t; form.cat = null; renderForm();
+  };
+  $('nwSeg').onclick = function (e) {
+    if (e.target.dataset.w == null) return;
+    form.want = +e.target.dataset.w; renderForm();
+  };
+  $('chips').onclick = function (e) {
+    var i = e.target.dataset.i; if (i == null) return;
+    var list = db.cats[form.type];
+    if (i === 'new') {
+      var n = (prompt('New name') || '').trim();
+      if (!n) return;
+      if (!list.some(function (c) { return c.n.toLowerCase() === n.toLowerCase(); })) {
+        list.push({ n: n, w: form.type === 'expense' ? form.want : 0 }); persist();
+      }
+      form.cat = n;
+    } else {
+      form.cat = list[i].n; form.want = list[i].w ? 1 : 0;
+    }
+    renderForm();
+  };
+  $('save').onclick = function () {
+    var amt = parseFloat(String($('amt').value).replace(',', '.'));
+    if (!(amt > 0)) { $('amt').focus(); return; }
+    var date = $('date').value || iso(new Date());
+    db.tx.push({
+      id: Date.now(), type: form.type, amt: Math.round(amt * 100) / 100, cat: form.cat,
+      want: form.type === 'expense' ? form.want : 0, note: $('note').value.trim(), date: date
+    });
+    persist();
+    view.y = +date.slice(0, 4); view.m = +date.slice(5, 7) - 1;
+    closeSheets(); render();
+  };
+  $('list').onclick = function (e) {
+    var id = e.target.dataset.id; if (!id) return;
+    if (!confirm('Delete this entry?')) return;
+    db.tx = db.tx.filter(function (t) { return String(t.id) !== id; });
+    persist(); render();
+  };
+
+  // ---- month nav ----
+  $('prev').onclick = function () { if (--view.m < 0) { view.m = 11; view.y--; } render(); };
+  $('next').onclick = function () { if (++view.m > 11) { view.m = 0; view.y++; } render(); };
+
+  // ---- settings ----
+  $('gear').onclick = function () { $('curIn').value = db.currency; openSheet('setSheet'); };
+  $('setClose').onclick = function () {
+    db.currency = $('curIn').value.trim() || '$'; persist(); closeSheets(); render();
+  };
+  $('exp').onclick = function () {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+    a.download = 'money-backup-' + iso(new Date()) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  $('imp').onclick = function () { $('file').click(); };
+  $('file').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var d = JSON.parse(r.result);
+        if (!d || !Array.isArray(d.tx) || !d.cats) throw 0;
+        if (!confirm('Replace current data with backup (' + d.tx.length + ' entries)?')) return;
+        db = d; persist(); closeSheets(); render();
+      } catch (e) { alert('Not a valid backup file.'); }
+    };
+    r.readAsText(f); this.value = '';
+  };
+  $('wipe').onclick = function () {
+    if (!confirm('Delete ALL data? Cannot be undone.')) return;
+    db = JSON.parse(JSON.stringify(DEFAULTS)); persist(); closeSheets(); render();
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
