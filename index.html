@@ -81,6 +81,13 @@
   .btn { width: 100%; padding: 14px; border-radius: 14px; background: var(--green); color: #06281a; font-weight: 700; font-size: 16px; margin-top: 16px; }
   .btn.ghost { background: var(--card2); color: var(--text); font-weight: 600; margin-top: 10px; }
   .btn.danger { background: rgba(255,107,107,.14); color: var(--red); margin-top: 10px; }
+  .fixed { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fx { background: var(--card2); border-radius: 14px; padding: 10px 6px; text-align: center; border: 1px solid var(--line); }
+  .fx span { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fx b { display: block; font-size: 18px; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .fx small { display: block; font-size: 11px; color: var(--muted); }
+  .fx.paid { border-color: var(--green); background: rgba(62,207,142,.1); }
+  .fx.paid small { color: var(--green); }
   .del { color: var(--muted); font-size: 18px; padding: 6px 4px 6px 8px; }
 </style>
 </head>
@@ -100,6 +107,11 @@
   <div class="stat"><div class="lbl">Spent</div><div class="val red" id="sOut"></div></div>
   <div class="stat"><div class="lbl">Saved / invested</div><div class="val blue" id="sSave"></div></div>
   <div class="stat"><div class="lbl">Left over</div><div class="val" id="sLeft"></div></div>
+</div>
+
+<div class="card">
+  <h2>Fixed bills</h2>
+  <div class="fixed" id="fixed"></div>
 </div>
 
 <div class="card">
@@ -172,10 +184,10 @@
 (function () {
   var KEY = 'moneytracker.v1';
   var DEFAULTS = {
-    v: 1, currency: '$',
+    v: 2, currency: '€',
     cats: {
       expense: [
-        { n: 'Rent', w: 0 }, { n: 'Gas', w: 0 }, { n: 'Groceries', w: 0 }, { n: 'Bills', w: 0 },
+        { n: 'Rent', w: 0 }, { n: 'Wifi', w: 0 }, { n: 'Phone bill', w: 0 }, { n: 'Gas', w: 0 }, { n: 'Groceries', w: 0 }, { n: 'Bills', w: 0 },
         { n: 'Transport', w: 0 }, { n: 'Health', w: 0 },
         { n: 'Eating out', w: 1 }, { n: 'Shopping', w: 1 }, { n: 'Subscriptions', w: 1 },
         { n: 'Fun', w: 1 }, { n: 'Other', w: 1 }
@@ -183,14 +195,32 @@
       income: [{ n: 'Main job' }, { n: 'Side income' }, { n: 'Business' }, { n: 'Other' }],
       save: [{ n: 'Savings' }, { n: 'Investments' }, { n: 'Emergency fund' }]
     },
+    fixed: [
+      { id: 'rent', n: 'Rent', amt: 460, cat: 'Rent', note: 'incl. electricity etc.' },
+      { id: 'wifi', n: 'Wifi', amt: 13, cat: 'Wifi', note: '' },
+      { id: 'phone', n: 'Phone', amt: 25, cat: 'Phone bill', note: '' }
+    ],
     tx: []
   };
+
+  // Bring data saved by an older version up to the current shape.
+  function migrate(d) {
+    if (!(d.v >= 2)) {
+      if (d.currency === '$') d.currency = DEFAULTS.currency;
+      d.v = 2;
+    }
+    if (!Array.isArray(d.fixed)) d.fixed = JSON.parse(JSON.stringify(DEFAULTS.fixed));
+    d.fixed.forEach(function (f) {
+      if (!d.cats.expense.some(function (c) { return c.n === f.cat; })) d.cats.expense.unshift({ n: f.cat, w: 0 });
+    });
+    return d;
+  }
 
   var mem = null; // fallback when storage is unavailable
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) return migrate(JSON.parse(raw));
     } catch (e) {}
     return mem || JSON.parse(JSON.stringify(DEFAULTS));
   }
@@ -240,6 +270,13 @@
     $('sSave').textContent = money(sav);
     $('sLeft').textContent = money(left);
     $('sLeft').className = 'val ' + (left < 0 ? 'red' : '');
+
+    $('fixed').innerHTML = db.fixed.map(function (f) {
+      var paid = tx.some(function (t) { return t.fixed === f.id; });
+      return '<button class="fx' + (paid ? ' paid' : '') + '" data-f="' + esc(f.id) + '"' + (paid ? ' disabled' : '') + '>' +
+        '<span>' + esc(f.n) + '</span><b>' + esc(money(f.amt)) + '</b>' +
+        '<small>' + (paid ? '✓ paid' : 'tap to log') + '</small></button>';
+    }).join('');
 
     var rate = inc > 0 ? Math.round(sav / inc * 100) : 0;
     $('rate').textContent = rate + '%';
@@ -358,6 +395,16 @@
     persist(); render();
   };
 
+  // ---- fixed bills: one tap logs this month's payment ----
+  $('fixed').onclick = function (e) {
+    var b = e.target.closest('[data-f]'); if (!b || b.disabled) return;
+    var f = db.fixed.filter(function (x) { return x.id === b.dataset.f; })[0]; if (!f) return;
+    var t = new Date();
+    var date = (t.getFullYear() === view.y && t.getMonth() === view.m) ? iso(t) : iso(new Date(view.y, view.m, 1));
+    db.tx.push({ id: Date.now(), type: 'expense', amt: f.amt, cat: f.cat, want: 0, note: f.note || '', date: date, fixed: f.id });
+    persist(); render();
+  };
+
   // ---- month nav ----
   $('prev').onclick = function () { if (--view.m < 0) { view.m = 11; view.y--; } render(); };
   $('next').onclick = function () { if (++view.m > 11) { view.m = 0; view.y++; } render(); };
@@ -365,7 +412,7 @@
   // ---- settings ----
   $('gear').onclick = function () { $('curIn').value = db.currency; openSheet('setSheet'); };
   $('setClose').onclick = function () {
-    db.currency = $('curIn').value.trim() || '$'; persist(); closeSheets(); render();
+    db.currency = $('curIn').value.trim() || DEFAULTS.currency; persist(); closeSheets(); render();
   };
   $('exp').onclick = function () {
     var a = document.createElement('a');
@@ -382,7 +429,7 @@
         var d = JSON.parse(r.result);
         if (!d || !Array.isArray(d.tx) || !d.cats) throw 0;
         if (!confirm('Replace current data with backup (' + d.tx.length + ' entries)?')) return;
-        db = d; persist(); closeSheets(); render();
+        db = migrate(d); persist(); closeSheets(); render();
       } catch (e) { alert('Not a valid backup file.'); }
     };
     r.readAsText(f); this.value = '';
